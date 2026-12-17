@@ -18,7 +18,7 @@
     "cdk:synth": "cdk synth --quiet",
     "cdk:deploy": "cdk deploy --outputs-file reports/stack.json",
     "cdk:destroy": "cdk destroy",
-    "ci": "npm run typecheck && npm test && npm run eval:local && npm run cdk:synth && npm run cdk:synth -- -c runtimeModel=example -c judge=example -c online=true",
+    "ci": "npm run typecheck && npm test && npm run eval:local && npm run cdk:synth && npm run cdk:synth -- -c runtimeModel=example -c judge=example -c online=true && npm run auth:synth",
     "agent:runtime": "node src/aws/invoke.ts",
     "auth:synth": "cdk synth --app 'node infra/authorization.ts' --quiet",
     "auth:deploy": "cdk deploy --app 'node infra/authorization.ts' --outputs-file reports/authorization-stack.json",

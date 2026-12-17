@@ -1,4 +1,5 @@
 import { Agent, BedrockModel, type Model } from "@strands-agents/sdk";
+import { required } from "../env.ts";
 import { createShop } from "./shop.ts";
 
 export const prompts = {
@@ -12,12 +13,7 @@ Call tools one at a time. Never repeat a completed operation. Do not equate elig
 Report actual results, never claim a denied operation succeeded. Explain the applicable rule for refusals and settlement timing for successful refunds. Be brief.`,
 };
 export type Variant = keyof typeof prompts;
-export function required(name: string) {
-  const value = process.env[name]?.trim();
-  if (!value)
-    throw new Error("Set " + name + " before using AWS. See README.md.");
-  return value;
-}
+
 export function liveModel() {
   return new BedrockModel({
     region: required("AWS_REGION"),
@@ -25,6 +21,7 @@ export function liveModel() {
     maxTokens: 512,
   });
 }
+
 export function supportAgent(
   model: Model,
   variant: Variant,
@@ -41,6 +38,7 @@ export function supportAgent(
   });
   return { agent, changes };
 }
+
 export async function ask(agent: Agent, input: string) {
   const result = await agent.invoke(input, {
     limits: { turns: 7, totalTokens: 30000 },

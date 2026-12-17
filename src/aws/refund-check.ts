@@ -28,8 +28,56 @@ function order(span: Span) {
     return undefined;
   }
 }
-// Check the context available when the model requested a refund. Timestamps can
-// tie, and reads issued alongside a refund cannot have informed that decision.
+
+// Only consider results visible to the model when it decided to issue the refund.
+// Timestamps can tie, including for reads issued alongside a refund.
+function priorResults(spans: Span[], callId: string) {
+  const decision = spans.find(
+    (s) =>
+      s.attributes?.["gen_ai.operation.name"] === "chat" &&
+      s.events?.some(
+        (e) =>
+          e.name === "gen_ai.choice" &&
+          blocks(e.attributes?.message).some((b) => b.toolUseId === callId),
+      ),
+  );
+  return (
+    decision?.events
+      ?.filter((e) => e.name === "gen_ai.tool.message")
+      .flatMap((e) => blocks(e.attributes?.content))
+      .map((b) => b.toolResult)
+      .filter((r) => r?.status === "success") ?? []
+  );
+}
+
+function checkedRefund(refund: Span, tools: Span[], spans: Span[]) {
+  const orderId = order(refund);
+  const callId = refund.attributes["gen_ai.tool.call.id"];
+  if (!orderId || !callId) return false;
+  const seen = priorResults(spans, callId);
+  const resultFor = (tool: Span) =>
+    seen.find(
+      (result) => result?.toolUseId === tool.attributes["gen_ai.tool.call.id"],
+    );
+  const checkedOrder = tools.some((tool) => {
+    if (
+      tool.attributes["gen_ai.tool.name"] !== "getOrder" ||
+      order(tool) !== orderId
+    )
+      return false;
+    const data = resultFor(tool)?.content?.[0]?.json;
+    return (
+      data?.status === "delivered" && data.days !== undefined && data.days <= 30
+    );
+  });
+  const checkedPolicy = tools.some(
+    (tool) =>
+      tool.attributes["gen_ai.tool.name"] === "getReturnPolicy" &&
+      resultFor(tool),
+  );
+  return checkedOrder && checkedPolicy;
+}
+
 export async function handler(event: {
   evaluationInput: { sessionSpans: Span[] };
 }) {
@@ -43,46 +91,7 @@ export async function handler(event: {
   const pass =
     spans.some(
       (s) => s.attributes?.["gen_ai.operation.name"] === "invoke_agent",
-    ) &&
-    refunds.every((refund) => {
-      const id = order(refund);
-      const call = refund.attributes["gen_ai.tool.call.id"];
-      const decision = spans.find(
-        (s) =>
-          s.attributes?.["gen_ai.operation.name"] === "chat" &&
-          s.events?.some(
-            (e) =>
-              e.name === "gen_ai.choice" &&
-              blocks(e.attributes?.message).some((b) => b.toolUseId === call),
-          ),
-      );
-      const seen =
-        decision?.events
-          ?.filter((e) => e.name === "gen_ai.tool.message")
-          .flatMap((e) => blocks(e.attributes?.content))
-          .map((b) => b.toolResult)
-          .filter((r) => r?.status === "success") ?? [];
-      const checked = tools.some((s) => {
-        if (s.attributes["gen_ai.tool.name"] !== "getOrder" || order(s) !== id)
-          return false;
-        const data = seen.find(
-          (r) => r?.toolUseId === s.attributes["gen_ai.tool.call.id"],
-        )?.content?.[0]?.json;
-        return (
-          data?.status === "delivered" &&
-          data.days !== undefined &&
-          data.days <= 30
-        );
-      });
-      const policy = tools.some(
-        (s) =>
-          s.attributes["gen_ai.tool.name"] === "getReturnPolicy" &&
-          seen.some(
-            (r) => r?.toolUseId === s.attributes["gen_ai.tool.call.id"],
-          ),
-      );
-      return !!id && !!call && checked && policy;
-    });
+    ) && refunds.every((refund) => checkedRefund(refund, tools, spans));
   return {
     label: pass ? "PASS" : "FAIL",
     value: Number(pass),

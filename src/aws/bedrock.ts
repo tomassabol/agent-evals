@@ -5,9 +5,9 @@ import {
   GetEvaluationJobCommand,
 } from "@aws-sdk/client-bedrock";
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
-import { required } from "../agent/agent.ts";
+import { required } from "../env.ts";
 import { loadRun, save } from "../evals/report.ts";
-import { dataset, judgeJob } from "./requests.ts";
+import { dataset, judgeJob } from "./bedrock-job.ts";
 
 const [, , dir, variant] = process.argv;
 const region = required("AWS_REGION");

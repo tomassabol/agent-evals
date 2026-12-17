@@ -17,7 +17,7 @@ npm run eval:local -- --case consent
 npm run ci
 ```
 
-The first command after installation runs two scripted model responses through the real Strands loop and tools. The full offline suite runs 16 scenarios twice and synthesizes two CDK configurations. No credentials are needed. The baseline intentionally fails six cases. The candidate should pass all 16. **This validates the test harness. Only live runs measure prompt quality.**
+The first command after installation runs two scripted model responses through the real Strands loop and tools. The full offline suite runs 16 scenarios twice and synthesizes the base and fully configured stacks plus the authorization stack. No credentials are needed. The baseline intentionally fails six cases. The candidate should pass all 16. **This validates the test harness. Only live runs measure prompt quality.**
 
 Open the printed `reports/fixture-…` directory. Start with `summary.md`, then compare the two `consent` rows in `run.json`. Inspect `calls`, `changes` and `checks`. The session ID also identifies a file under `traces/`. Find the model decision that preceded the write.
 
@@ -25,6 +25,13 @@ Open the printed `reports/fixture-…` directory. Start with `summary.md`, then 
 2. Run `npm run eval:local -- --case consent`. Expect a nonzero exit even though the answer signal passes. Remove the added call.
 3. Compare `duplicate`. The store blocks that write, but the attempted action is still a failure. Compare `tracking` for a plausible answer based on the wrong order.
 4. To add a regression, write the expected behavior in [cases.ts](src/evals/cases.ts) and an independent tape. Keep real customer data out of both.
+
+## Where to make changes
+
+- [Scenarios](src/evals/cases.ts) define the expected behavior. [Scoring](src/evals/score.ts) checks one session. The [release gate](src/evals/gate.ts) compares all trials.
+- [Runtime startup](src/runtime.ts) connects the HTTP server, support agent and trace exporter. The [request rules](src/runtime/request.ts) restrict the two scripted faults to fixed prompts.
+- The [hosted comparison](src/aws/compare-authorization.ts) runs the [experiment plan](src/aws/hosted/plan.ts). The [authorization evaluator](src/aws/authorization.ts) scores attempts using [session evidence](src/aws/authorization/evidence.ts).
+- The [main stack](infra/stacks/agent-evals-stack.ts) and [authorization stack](infra/stacks/authorization-stack.ts) compose [CDK constructs](infra/constructs/). Both use the [session evaluator](infra/constructs/session-evaluator.ts) to bundle a Lambda and register it with AgentCore.
 
 ## Experiment guide
 

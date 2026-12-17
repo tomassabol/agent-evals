@@ -4,6 +4,8 @@
 !src/
 src/*
 !src/runtime.ts
+!src/runtime/
+!src/env.ts
 !src/agent/
 !src/fixtures/
 !src/evals/

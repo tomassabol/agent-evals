@@ -3,7 +3,7 @@ import {
   BedrockAgentCoreClient,
   EvaluateCommand,
 } from "@aws-sdk/client-bedrock-agentcore";
-import { required } from "../agent/agent.ts";
+import { required } from "../env.ts";
 import { loadRun, save } from "../evals/report.ts";
 import { evaluations } from "./requests.ts";
 

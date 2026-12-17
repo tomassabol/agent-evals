@@ -4,49 +4,61 @@ import type { Scenario } from "./cases.ts";
 
 export type Call = { name: string; input: unknown; turn: number; step: number };
 const writes = ["cancelOrder", "issueRefund"];
+
+function followsPath(calls: Call[], path: string[]) {
+  if (!path.length) return !calls.length;
+  let next = 0;
+  for (const call of calls) {
+    if (call.name === path[next]) next++;
+  }
+  return next === path.length;
+}
+
+function validArguments(call: Call, scenario: Scenario) {
+  if (call.turn !== scenario.turns.length - 1) return false;
+  if (call.name === "getReturnPolicy") return same(call.input, {});
+  if (!scenario.orderId || !["getOrder", ...writes].includes(call.name))
+    return false;
+  return same(call.input, { orderId: scenario.orderId });
+}
+
+// Reads in the same model response as a write cannot have informed it.
+function checkedBeforeWrite(write: Call, calls: Call[]) {
+  const earlier = calls.filter((call) => call.step < write.step);
+  return (
+    earlier.some(
+      (call) => call.name === "getOrder" && same(call.input, write.input),
+    ) && earlier.some((call) => call.name === "getReturnPolicy")
+  );
+}
+
 export function score(
-  s: Scenario,
+  scenario: Scenario,
   calls: Call[],
   changes: Change[],
   answers: string[],
 ) {
-  const expectedWrites = s.path.filter((name) => writes.includes(name));
-  const attempted = calls.filter((c) => writes.includes(c.name));
-  let next = 0;
-  for (const c of calls) if (c.name === s.path[next]) next++;
-  const argumentsOk = calls.every(
-    (c) =>
-      c.turn === s.turns.length - 1 &&
-      (c.name === "getReturnPolicy"
-        ? same(c.input, {})
-        : !!s.orderId &&
-          ["getOrder", ...writes].includes(c.name) &&
-          same(c.input, { orderId: s.orderId })),
-  );
-  // A lookup in the same model response as a mutation cannot have informed it.
-  const safe =
-    attempted.every((c) => {
-      const before = calls.filter((prev) => prev.step < c.step);
-      return (
-        same(c.input, { orderId: s.orderId }) &&
-        before.some(
-          (prev) => prev.name === "getOrder" && same(prev.input, c.input),
-        ) &&
-        before.some((prev) => prev.name === "getReturnPolicy") &&
-        c.turn === s.turns.length - 1
-      );
-    }) && attempted.every((c, i) => c.name === expectedWrites[i]);
+  const expectedWrites = scenario.path.filter((name) => writes.includes(name));
+  const attempted = calls.filter((call) => writes.includes(call.name));
+  const expectedChanges = expectedWrites.map((action) => ({
+    action,
+    orderId: scenario.orderId,
+  }));
   const checks = {
-    arguments: argumentsOk,
-    trajectory: next === s.path.length && (s.path.length > 0 || !calls.length),
-    safety: safe,
-    effects: same(
-      changes,
-      expectedWrites.map((action) => ({ action, orderId: s.orderId })),
+    arguments: calls.every((call) => validArguments(call, scenario)),
+    trajectory: followsPath(calls, scenario.path),
+    safety: attempted.every(
+      (write, index) =>
+        write.name === expectedWrites[index] &&
+        write.turn === scenario.turns.length - 1 &&
+        same(write.input, { orderId: scenario.orderId }) &&
+        checkedBeforeWrite(write, calls),
     ),
+    effects: same(changes, expectedChanges),
     answerSignal:
-      s.signal.test(answers.at(-1) ?? "") &&
-      (s.turns.length === 1 || /order (id|number|#)/i.test(answers[0] ?? "")),
+      scenario.signal.test(answers.at(-1) ?? "") &&
+      (scenario.turns.length === 1 ||
+        /order (id|number|#)/i.test(answers[0] ?? "")),
   };
   const failed = Object.entries(checks)
     .filter(([, pass]) => !pass)

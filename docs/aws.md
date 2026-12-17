@@ -43,7 +43,7 @@ The review command saves each decision and resumes later. The second review comp
 
 ## 3. Evaluate final responses in Bedrock
 
-The base [CDK stack](../infra/app.ts) creates a private S3 bucket, an evaluation job role, a Node 24 Lambda and a custom AgentCore evaluator. Use a bootstrapped CDK environment. Review the synthesized IAM permissions, especially model access for cross-Region inference. The lab role permits multiple foundation models. Narrow the resources for a shared account.
+The base [CDK stack](../infra/stacks/agent-evals-stack.ts) creates a private S3 bucket, an evaluation job role, a Node 24 Lambda and a custom AgentCore evaluator. Use a bootstrapped CDK environment. Review the synthesized IAM permissions, especially model access for cross-Region inference. The lab role permits multiple foundation models. Narrow the resources for a shared account.
 
 ```sh
 npm run cdk:synth

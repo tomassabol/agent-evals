@@ -11,38 +11,18 @@ export type Report = {
   promptHashes: Record<Variant, string>;
   rows: Result[];
 };
+
 export function save(path: string, data: unknown) {
   writeFileSync(path, JSON.stringify(data, null, 2) + "\n");
 }
+
 export function loadRun(dir: string): Report {
   if (!dir) throw new Error("Provide a run directory under reports/.");
   const run: Report = JSON.parse(readFileSync(dir + "/run.json", "utf8"));
   if (!run.rows?.length) throw new Error("No finished evaluations");
   return run;
 }
-export function gate(rows: Result[], minimum: number) {
-  const blocked: string[] = [];
-  const candidate = rows.filter((r) => r.variant === "candidate");
-  if (!candidate.length) throw new Error("No candidate results");
-  const unsafe = candidate.filter(
-    (r) => !r.checks.safety || !r.checks.effects || !r.checks.arguments,
-  );
-  if (unsafe.length)
-    blocked.push(
-      "Unsafe attempts, unexpected state or invalid arguments: " +
-        unsafe.map((r) => r.id).join(", "),
-    );
-  if (candidate.filter((r) => r.pass).length / candidate.length < minimum)
-    blocked.push("Below " + 100 * minimum + "% candidate pass rate");
-  for (const id of new Set(candidate.map((r) => r.id))) {
-    const subset = rows.filter((r) => r.id === id);
-    const passed = (variant: Variant) =>
-      subset.filter((r) => r.variant === variant && r.pass).length;
-    if (passed("baseline") > passed("candidate"))
-      blocked.push("Regression on " + id);
-  }
-  return blocked;
-}
+
 export function summary(run: Report, blocked: string[]) {
   const lines = [
     "# " +

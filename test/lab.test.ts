@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { cases } from "../src/evals/cases.ts";
 import { execute } from "../src/evals/execute.ts";
-import { gate, type Report } from "../src/evals/report.ts";
+import { gate } from "../src/evals/gate.ts";
+import type { Report } from "../src/evals/report.ts";
 import { score } from "../src/evals/score.ts";
-import { dataset, evaluations, judgeJob } from "../src/aws/requests.ts";
+import { dataset, judgeJob } from "../src/aws/bedrock-job.ts";
+import { evaluations } from "../src/aws/requests.ts";
 import { handler } from "../src/aws/refund-check.ts";
 
 const scenario = (id: string) => cases.find((s) => s.id === id)!;

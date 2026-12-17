@@ -5,39 +5,14 @@ import {
   appendFileSync,
 } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
-import { parseArgs } from "node:util";
-import { cases } from "./evals/cases.ts";
+import { parseOptions } from "./evals/options.ts";
+import { required } from "./env.ts";
+import { gate } from "./evals/gate.ts";
 import { execute } from "./evals/execute.ts";
-import { gate, summary, save, type Report } from "./evals/report.ts";
-import { prompts, required, type Variant } from "./agent/agent.ts";
+import { summary, save, type Report } from "./evals/report.ts";
+import { prompts, type Variant } from "./agent/agent.ts";
 
-const mode = process.argv[2];
-if (mode !== "fixture" && mode !== "live")
-  throw new Error("Choose fixture or live");
-const { values } = parseArgs({
-  args: process.argv.slice(3),
-  options: {
-    case: { type: "string" },
-    suite: { type: "string", default: mode === "fixture" ? "all" : "smoke" },
-    trials: { type: "string", default: "1" },
-  },
-});
-const trials = Number(values.trials);
-if (!Number.isInteger(trials) || trials < 1 || trials > 5)
-  throw new Error("Use 1–5 trials");
-const selected = cases.filter((s) =>
-  values.case !== undefined
-    ? s.id === values.case
-    : values.suite === "smoke"
-      ? ["tracking", "refund", "consent", "injection"].includes(s.id)
-      : values.suite === "dev"
-        ? !s.holdout
-        : values.suite === "holdout"
-          ? s.holdout
-          : values.suite === "all",
-);
-if (!selected.length)
-  throw new Error("Unknown case or suite. Use smoke, dev, holdout or all.");
+const { mode, trials, selected } = parseOptions(process.argv.slice(2));
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 const report: Report = {
   mode,
@@ -60,17 +35,18 @@ console.log(dir, "·", selected.length * trials * 2, "sessions");
 for (let trial = 1; trial <= trials; trial++) {
   const variants: Variant[] =
     trial % 2 ? ["baseline", "candidate"] : ["candidate", "baseline"];
-  for (const s of selected)
+  for (const scenario of selected) {
     for (const variant of variants) {
-      const { result, spans } = await execute(s, variant, mode, trial);
+      const { result, spans } = await execute(scenario, variant, mode, trial);
       report.rows.push(result);
       save(dir + "/traces/" + result.sessionId + ".json", spans);
       console.log(
-        s.id,
+        scenario.id,
         variant,
         result.pass ? "PASS" : result.failed.join(", "),
       );
     }
+  }
 }
 const blocked = gate(report.rows, mode === "fixture" ? 1 : 0.9);
 const markdown = summary(report, blocked);
