@@ -19,7 +19,11 @@
     "cdk:deploy": "cdk deploy --outputs-file reports/stack.json",
     "cdk:destroy": "cdk destroy",
     "ci": "npm run typecheck && npm test && npm run eval:local && npm run cdk:synth && npm run cdk:synth -- -c runtimeModel=example -c judge=example -c online=true",
-    "agent:runtime": "node src/aws/invoke.ts"
+    "agent:runtime": "node src/aws/invoke.ts",
+    "auth:synth": "cdk synth --app 'node infra/authorization.ts' --quiet",
+    "auth:deploy": "cdk deploy --app 'node infra/authorization.ts' --outputs-file reports/authorization-stack.json",
+    "auth:destroy": "cdk destroy --app 'node infra/authorization.ts'",
+    "eval:authorization": "node src/aws/compare-authorization.ts"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock": "3.1192.0",
@@ -39,6 +43,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@aws-sdk/client-cloudwatch-logs": "3.1192.0",
     "@types/node": "24.19.5",
     "aws-cdk": "2.1151.0",
     "aws-cdk-lib": "2.279.0",

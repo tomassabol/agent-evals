@@ -5,3 +5,5 @@
 src/*
 !src/runtime.ts
 !src/agent/
+!src/fixtures/
+!src/evals/

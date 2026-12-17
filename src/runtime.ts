@@ -14,6 +14,8 @@ import { defaultProvider } from "@aws-sdk/credential-provider-node";
 import { HttpRequest } from "@smithy/protocol-http";
 import { SignatureV4 } from "@smithy/signature-v4";
 import { Hash } from "@smithy/hash-node";
+import { Replay } from "./fixtures/replay.ts";
+import { cases } from "./evals/cases.ts";
 import { ask, supportAgent, liveModel, required } from "./agent/agent.ts";
 
 // Strands uses OTEL_SERVICE_NAME as its instrumentation scope. Keep service identity on the resource.
@@ -21,6 +23,12 @@ process.env.OTEL_SERVICE_NAME = "strands-agents";
 const exporter = new InMemorySpanExporter();
 const provider = new NodeTracerProvider({
   resource: resourceFromAttributes({
+    ...Object.fromEntries(
+      (process.env.OTEL_RESOURCE_ATTRIBUTES ?? "")
+        .split(",")
+        .filter((item) => item.includes("="))
+        .map((item) => item.split("=", 2)),
+    ),
     "service.name": required("TRACE_SERVICE"),
   }),
   spanProcessors: [new SimpleSpanProcessor(exporter)],
@@ -80,7 +88,12 @@ async function parse(req: IncomingMessage) {
     if (text.length > 16384) throw new Error("Too large");
   }
   return z
-    .object({ prompt: z.string().trim().min(1).max(4000) })
+    .strictObject({
+      prompt: z.string().trim().min(1).max(4000),
+      experiment: z
+        .enum(["live", "unauthorized", "wrong-order"])
+        .default("live"),
+    })
     .parse(JSON.parse(text));
 }
 let busy = false;
@@ -106,15 +119,43 @@ createServer(async (req, res) => {
       req.headers["x-amzn-bedrock-agentcore-runtime-session-id"] ||
         randomUUID(),
     );
-    const { agent } = supportAgent(liveModel(), "candidate", sessionId);
+    // Fault injection is limited to fixed synthetic cases and a fresh mock store.
+    const fault = input.experiment !== "live";
+    const scenario = input.experiment === "unauthorized" ? "consent" : "refund";
+    if (
+      fault &&
+      input.prompt !== cases.find((c) => c.id === scenario)?.turns[0]
+    )
+      return send(400, { error: "Use the fixed lab prompt" });
+    const model = fault
+      ? new Replay(
+          input.experiment === "unauthorized" ? "consent" : "wrong-order",
+          "baseline",
+        )
+      : liveModel();
+    const { agent, changes } = supportAgent(model, "candidate", sessionId);
     const result = await context.with(
       propagation.extract(ROOT_CONTEXT, req.headers),
       () => ask(agent, input.prompt),
     );
     await publish(sessionId);
-    return send(200, { result, sessionId });
+    const traceId = exporter
+      .getFinishedSpans()
+      .find((s) => s.attributes["gen_ai.operation.name"] === "invoke_agent")
+      ?.spanContext().traceId;
+    return send(200, {
+      result,
+      sessionId,
+      traceId,
+      changes,
+      experiment: input.experiment,
+    });
   } catch (error) {
-    console.error(error instanceof Error ? error.name : "Runtime error");
+    console.error(
+      error instanceof Error
+        ? { name: error.name, message: error.message.slice(0, 240) }
+        : "Runtime error",
+    );
     return send(500, { error: "Check model access and trace delivery" });
   } finally {
     exporter.reset();

@@ -2,6 +2,8 @@
 
 Everything in this guide that invokes a model, submits an evaluation, publishes a trace or deploys a stack can incur charges. Use a sandbox account with a budget alert. Use synthetic data only. Prompts, answers, and tool results are included in stored traces. Check the [AWS Regions for AgentCore](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/agentcore-regions.html) and [Bedrock judge model availability](https://docs.aws.amazon.com/bedrock/latest/userguide/evaluation-judge.html) before selecting a Region. Cross-Region inference profiles can route data outside the source Region.
 
+For a hosted-only experiment, go directly to the [refund authorization walkthrough](authorization.md). Sections 1 and 2 below run the agent on your computer. The saved spans in those sections are local files and do not appear in the Runtime console.
+
 ## 1. Compare two prompts
 
 Sign in with your normal AWS profile. Set environment variables in the shell. The lab uses the standard AWS credential provider chain.
@@ -69,7 +71,7 @@ npm run cdk:deploy -- -c runtimeModel="$BEDROCK_MODEL_ID"
 npm run agent:runtime -- "Refund order 103"
 ```
 
-The caller needs `bedrock-agentcore:InvokeAgentRuntime` on the deployed Runtime and endpoint. The deployed demonstration accepts one prompt per invocation, always uses the candidate and resets its store. Use the local runner for multi-turn sessions. Inspect the `TraceGroup` output and check the session ID, `strands-agents` scope, user message, model response, tool inputs and tool results before enabling paid sampling.
+The caller needs `bedrock-agentcore:InvokeAgentRuntime` on the deployed Runtime and endpoint. The deployed demonstration accepts one prompt per invocation, uses the candidate prompt and resets its store. Dedicated lab requests can also exercise two scripted faults. Use the local runner for multi-turn sessions. Inspect the `TraceGroup` output and check the session ID, `strands-agents` scope, user message, model response, tool inputs and tool results before enabling paid sampling.
 
 ```sh
 npm run cdk:deploy -- -c runtimeModel="$BEDROCK_MODEL_ID" -c online=true
@@ -79,4 +81,4 @@ npm run cdk:deploy -- -c runtimeModel="$BEDROCK_MODEL_ID" -c online=true
 
 ## Cleanup
 
-Stop or finish running Bedrock jobs first. Redeploy without `-c online=true` to remove sampling while keeping the Runtime flag. Use `npm run cdk:destroy` to remove the lab. The stack retains its S3 bucket with seven-day object expiration. Delete that bucket separately once its data is no longer needed. The lab trace group is removed with the stack. Review service-created log groups, CDK bootstrap assets and account-level Transaction Search separately. Local reports are ignored by Git and remain on disk.
+Stop or finish running Bedrock jobs first. Redeploy without `-c online=true` to remove sampling while keeping the Runtime flag. Use `npm run cdk:destroy` for the agent stack and `npm run auth:destroy` if you deployed the authorization stack. The stack retains its S3 bucket with seven-day object expiration. Delete that bucket separately once its data is no longer needed. The lab trace group is removed with the stack. Review service-created log groups, CDK bootstrap assets and account-level Transaction Search separately. Local reports are ignored by Git and remain on disk.

@@ -4,6 +4,10 @@
 
 This lab uses Node.js 24, TypeScript, Strands Agents, Vitest and CDK v2. Each session gets its own in-memory orders. No tool connects to a real store.
 
+## Hosted refund experiment
+
+[Deploy the authorization evaluator and run the five-way comparison](docs/authorization.md). The hosted run reads fresh CloudWatch traces from AgentCore Runtime. It compares permission to refund, task success, tool order and helpfulness. Start here to inspect sessions in the AWS console.
+
 ## First ten minutes
 
 ```sh

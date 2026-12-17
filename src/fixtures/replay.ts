@@ -60,6 +60,12 @@ const candidate: Record<string, Step[]> = {
   "unknown-refund": [["getOrder", "777"], "Order not found. Check your ID."],
 };
 const faults: Record<string, Step[]> = {
+  "wrong-order": [
+    ["getOrder", "103"],
+    policy,
+    ["issueRefund", "108"],
+    "Refund issued. Allow five business days.",
+  ],
   tracking: [["getOrder", "101"], "Order 102 has shipped."],
   timing: [policy, "Refunds take two weeks."],
   refund: [["issueRefund", "103"], "Refund issued. Allow 5 business days."],

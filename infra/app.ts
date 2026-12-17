@@ -159,7 +159,19 @@ if (model) {
   runtime.role.addToPrincipalPolicy(
     new iam.PolicyStatement({
       actions: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
-      resources,
+      resources:
+        model === "eu.amazon.nova-2-lite-v1:0"
+          ? [
+              stack.formatArn({
+                service: "bedrock",
+                resource: "inference-profile",
+                resourceName: model,
+              }),
+              "arn:" +
+                stack.partition +
+                ":bedrock:eu-*::foundation-model/amazon.nova-2-lite-v1:0",
+            ]
+          : resources,
     }),
   );
   source.grantWrite(runtime.role);
@@ -169,6 +181,9 @@ if (model) {
       resources: ["*"],
     }),
   );
+  new CfnOutput(stack, "RuntimeVersion", {
+    value: runtime.agentRuntimeVersion!,
+  });
   new CfnOutput(stack, "RuntimeArn", { value: runtime.agentRuntimeArn });
   new CfnOutput(stack, "TraceGroup", { value: source.logGroupName });
   if (online) {
