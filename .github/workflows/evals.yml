@@ -1,0 +1,72 @@
+name: Agent evaluations
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      live:
+        description: Run billable Bedrock and AgentCore smoke evaluations
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run ci
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: replay-summary
+          path: reports/*/summary.md
+          retention-days: 7
+
+  live:
+    needs: offline
+    if: github.event_name == 'workflow_dispatch' && inputs.live && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    environment: aws-evals
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      BEDROCK_MODEL_ID: ${{ vars.BEDROCK_MODEL_ID }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --ignore-scripts
+      - uses: aws-actions/configure-aws-credentials@v6.3.3
+        with:
+          role-to-assume: ${{ vars.EVAL_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: smoke
+        run: npm run eval:live -- --suite smoke
+      - name: Score saved sessions even when local checks fail
+        if: "!cancelled() && steps.smoke.outputs.dir != ''"
+        env:
+          RUN_DIR: ${{ steps.smoke.outputs.dir }}
+          MIN_GOAL_SCORE: ${{ vars.MIN_GOAL_SCORE }}
+        run: npm run eval:agentcore -- "$RUN_DIR"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: live-summary
+          path: reports/*/summary.md
+          retention-days: 7

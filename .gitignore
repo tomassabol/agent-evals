@@ -1,0 +1,8 @@
+node_modules/
+cdk.out/
+reports/
+.env*
+!.env.example
+.DS_Store
+coverage/
+*.tsbuildinfo

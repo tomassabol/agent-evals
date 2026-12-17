@@ -1,0 +1,51 @@
+{
+  "name": "agent-evals",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "agent": "node src/chat.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "eval:local": "node src/run.ts fixture",
+    "eval:live": "node src/run.ts live",
+    "eval:agentcore": "node src/aws/agentcore.ts",
+    "eval:bedrock": "node src/aws/bedrock.ts",
+    "review": "node src/review.ts",
+    "cdk:synth": "cdk synth --quiet",
+    "cdk:deploy": "cdk deploy --outputs-file reports/stack.json",
+    "cdk:destroy": "cdk destroy",
+    "ci": "npm run typecheck && npm test && npm run eval:local && npm run cdk:synth && npm run cdk:synth -- -c runtimeModel=example -c judge=example -c online=true",
+    "agent:runtime": "node src/aws/invoke.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-bedrock": "3.1192.0",
+    "@aws-sdk/client-bedrock-agentcore": "3.1192.0",
+    "@aws-sdk/client-s3": "3.1192.0",
+    "@aws-sdk/credential-provider-node": "3.973.1",
+    "@opentelemetry/api": "1.9.1",
+    "@opentelemetry/otlp-transformer": "0.219.0",
+    "@opentelemetry/propagator-aws-xray": "2.2.0",
+    "@opentelemetry/resources": "2.12.2",
+    "@opentelemetry/sdk-trace-base": "2.12.2",
+    "@opentelemetry/sdk-trace-node": "2.12.2",
+    "@smithy/hash-node": "4.5.2",
+    "@smithy/protocol-http": "5.6.2",
+    "@smithy/signature-v4": "5.7.6",
+    "@strands-agents/sdk": "1.29.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "aws-cdk": "2.1151.0",
+    "aws-cdk-lib": "2.279.0",
+    "constructs": "10.8.1",
+    "esbuild": "0.28.2",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}
